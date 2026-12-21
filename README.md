@@ -1,24 +1,61 @@
-# hstack
+<div align="center">
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/hstack-wordmark-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/hstack-wordmark-light.svg">
+  <img alt="hstack" src="./assets/hstack-wordmark-light.svg" width="320">
+</picture>
+
+<br>
+<br>
+
+**Not everyone is token-bourgeois.**
+
+Commands for Claude Code, Codex CLI, and Antigravity that help AI investigate, change, and test your code.
+
+[![Version](https://img.shields.io/badge/version-v0.1.0-059669?style=flat-square&labelColor=0F172A)](https://github.com/Leehyunbin0131/hstack/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square&labelColor=0F172A)](./LICENSE)
 
 **English** · [한국어](./README.ko.md)
 
-> *"In the age of AI, a developer is not a coder, but a manager who designs agent systems."*
+</div>
 
-The hardest part of coding with AI isn't getting it to write code—it's trusting what it wrote. Leave one agent alone and it happily declares "fixed" because the build passed. Throw a full multi-agent setup at every task and you burn through tokens watching cold-start workers re-read the same files.
+Multi-agent orchestration has real strengths. But do you need a team of agents to fix a typo?
 
-**hstack** is my attempt to solve both problems at once. Beyond being an orchestration skill, it takes the ideas [Lauren Tan (`@poteto`)](https://github.com/cursor/plugins/tree/main/pstack) champions—**verifiable agents**, proving changes on the real surface, and the **Inverted Pyramid of Trust**—and turns them into a standalone bundle for **T3 Code**, **Antigravity**, **Claude Code**, and **Codex CLI**, while keeping token usage in line with a single model.
+**hstack** uses only as many agents as the risk of a change warrants. It handles simple fixes directly and brings in a different model to independently review higher-risk changes. Local scripts collect the diff, callers, and test results for review.
 
-- **Don't trust self-reports—prove it works.** Passing typecheck or build doesn't prove a runtime or UI change works. Real-surface verification, project-local verification harnesses, formal proofs when tests aren't enough, and a fresh review from a **different model family** do.
-- **Stop asking prompts to do code's job.** Rules that can be enforced deterministically—blocking edits to `.env`, migrations, or CI, checking scope, running tests, packing diffs and callers—belong in local zero-token scripts and hooks, not another paragraph of markdown prose. When an agent repeats a mistake, encode the fix in architecture, types, lint, or tests instead of adding more instructions.
-- **Keep token spend at single-model levels.** Verification rigor shouldn't require a multi-agent token tax. Focused work stays inside your active session; mechanical prep runs outside the LLM; isolated workers and cross-family reviewers only spin up when they actually earn their keep.
+In our preliminary benchmark, **hstack used 75.3% fewer tokens and took 79.7% less time than Claude Opus 5.5 (max) alone.** Estimated API cost per run was **72.5% lower** on average.
 
-![Token usage comparison: Single model vs. Previous orchestration vs. hstack](./assets/token-comparison.svg)
+## Quick start
 
-No hardcoded models. No external runtime dependencies. Everything activates only when you ask for it.
+### 1. Install from your terminal
 
----
+You’ll need Bash, curl, and either Git or tar. Install Node.js as well for checks and review reports.
 
-## Install
+```bash
+curl -fsSL https://raw.githubusercontent.com/Leehyunbin0131/hstack/main/install.sh | bash
+```
+
+### 2. Send your first request in chat
+
+Open your project and send the line for your tool.
+
+| Tool | Message to send |
+| --- | --- |
+| Claude Code · Antigravity | `/hstack:mode How do I run this project? Explain without editing files.` |
+| Codex CLI | `$hstack:mode How do I run this project? Explain without editing files.` |
+
+Ask follow-up questions as usual. Include the command again when you start a new task.
+
+**Using multiple models requires T3 Code.** Before your first multi-model task, run `/hstack:setup` (`$hstack:setup` in Codex) in T3 Code to choose a model for each role. Skip setup for single-model use.
+
+<details>
+<summary>Install from a clone, choose a project directory, or upgrade</summary>
+
+The installer writes to `~/.claude/skills/`, `~/.codex/skills/`, and `config/skills/` in each detected T3 Code Antigravity profile.
+
+For Korean menu descriptions, append `-s -- --lang ko` to the Bash command above. To install from a local clone, run the following commands.
 
 ```bash
 git clone https://github.com/Leehyunbin0131/hstack.git
@@ -26,105 +63,52 @@ cd hstack
 ./install.sh
 ```
 
-`install.sh` installs `hstack:mode` and all 31 on-demand skills into Claude Code (`~/.claude/skills/`), Codex CLI (`~/.codex/skills/`), and detected T3 Code Antigravity profiles.
-
-<details>
-<summary>Host command syntax &amp; custom install directory</summary>
-
-Every skill is explicit-invocation only. Folders use `hstack-<name>` (Windows does not allow `:` in paths), while registered skill names use `hstack:<name>`:
-
-| Host (tested version) | How you invoke a skill |
-| --- | --- |
-| **Claude Code** `2.1.346` | `/hstack:<name>` (`/hstack-<name>` also works) |
-| **Codex CLI** `0.177.3` | `$hstack:<name>` only |
-| **Antigravity CLI** `1.5.30` | `/hstack:<name>` only |
-
-To install into a single project-local directory (e.g. Codex `.agents/skills/`):
+From a local clone, you can target a single directory.
 
 ```bash
 GEMINI_SKILLS_DIR="/absolute/path/to/project/.agents/skills" ./install.sh
 ```
 
-To install with Korean one-sentence descriptions for slash-command menus (default is English, `--lang en`):
-
-```bash
-./install.sh --lang ko
-```
-
-Run `./install.sh --help` for `T3CODE_HOME` and upgrade details (earlier `omo-*` and `my-orchestration` skills are archived to `hstack-legacy.*` next to the skills directory). An existing `~/.config/oh-my-orchestration/models.md` is never modified and stays in use until `/hstack:setup` saves a new sheet.
+To update, rerun the installer from the latest source. It preserves your model choices and archives older `omo-*` and `my-orchestration` skills in `hstack-legacy.*` next to the skills directory. Run `./install.sh --help` for `T3CODE_HOME`, `HSTACK_REPO`, and `HSTACK_REF` options.
 
 </details>
 
-## Get started
+## When does another model get involved?
 
-Two steps:
+Once you choose models in T3 Code, `hstack:mode` decides when to involve them based on the scope of the change and the test results.
 
-1. Run **`/hstack:setup`** (`$hstack:setup` in Codex) to pick which models this machine uses for each role. Your choices live outside the repo and survive reinstalls.
-2. Prefix any real engineering task with **`/hstack:mode`** (`$hstack:mode` in Codex).
+| Request or situation | Who does what? |
+| --- | --- |
+| “Fix the typo on this button.” | The model you’re chatting with fixes it and checks the result. |
+| “Search results show up twice.” | If tracking down the cause requires reading many files across packages, a separate model investigates. |
+| “Add search to the web and mobile apps.” | If the work is substantial and the apps can be changed independently, models can work on them in parallel. |
+| The change affects how search works across screens. | A model from a different family than the author checks whether existing features still work. |
+| A reviewer finds a serious bug. | After the fix, a fresh reviewer repeats the steps that exposed the bug to verify the fix. |
 
-That's it. Tasks that stay inside your current session without delegating don't even require setup first.
+For a bug confined to one part of the code, hstack skips independent review if a test fails before the fix and passes afterward. Without that evidence, another model reviews the change.
 
----
+[See how hstack assigns work, decides when to review, and pairs models →](./docs/routing.md)
 
-## Usage
+## Ask for one specific task
 
-Use `/hstack:mode` at the start of a task. It stays active for that task's follow-ups and turns off when you move to a new task—so it never hijacks ordinary chat.
-
-```text
-/hstack:mode autocomplete stays open after pressing Ctrl+C. Reproduce it first, fix the root cause, keep a regression test, and verify.
-```
-
-```text
-/hstack:mode refactor settings persistence across packages/tui and packages/coding-agent so reload errors are never silently swallowed.
-```
-
-Or call any standalone skill directly when you want one specific discipline:
+A skill is a command for a particular job. Use one directly in place of `hstack:mode`. In Codex CLI, replace `/` with `$`.
 
 ```text
-/hstack:blast-radius check what this schema change could break outside the diff and prove it by running code.
+/hstack:how What code runs between clicking Search and seeing results?
+/hstack:blast-radius Check whether search still works on other screens after this change.
+/hstack:correct Add a test that fails if duplicate search results come back.
 ```
 
-```text
-/hstack:interrogate review this branch and only report defects you can reproduce.
-```
+## 31 on-demand skills and 24 principles
 
-```text
-/hstack:correct reviewers keep flagging swallowed errors; turn that into a lint or test rule instead of adding prompt prose.
-```
-
-<details>
-<summary>More prompt examples</summary>
-
-```text
-bug fix:            /hstack:mode reproduce the stale state after edit-and-revert, add a failing test first, fix it, and verify.
-feature:            /hstack:mode add --format json to the export CLI with boundary validation and tests.
-sensitive files:    /hstack:mode add a migration under migrations/ and update .github/workflows/ci.yml.
-explore read-only:  /hstack:how how does session cancellation propagate across workers?
-design rationale:   /hstack:why why does read-sheet.sh support UTF-16LE?
-architecture:       /hstack:architect settle the module boundary and types before implementation.
-app verification:   /hstack:create-verification-skill build a local verify skill that drives this app like a user.
-formal proof:       /hstack:create-formal-verification-skill model-check the retry state machine for livelock.
-statechart:         /hstack:statechart run TLC on specs/retry.tla and draw the shortest counterexample path.
-cut prompt bloat:   /hstack:no-prose audit AGENTS.md and replace enforceable prose with code checks.
-catch up:           /hstack:ketchup summarize what changed since my last message and list open decisions.
-resume context:     /hstack:recall reconstruct where I left off on the auth token refactor.
-PR cleanup:         /hstack:make-pr-easy-to-review clean up the commit sequence and add reviewer guidance.
-```
-
-</details>
-
----
-
-## Skills & principles
-
-Along with [`hstack:mode`](./skills/hstack-mode/SKILL.md), hstack bundles **31 on-demand skills** and **24 principles**. That includes the verification stack—generating project-local app-driving harnesses (`/hstack:create-verification-skill`), formal verification (`/hstack:create-formal-verification-skill`, `/hstack:statechart`), cross-model interrogation (`/hstack:interrogate`), promoting repeated mistakes into code (`/hstack:correct`), and trimming markdown bloat (`/hstack:no-prose`). `/hstack:mode` pulls them in lazily when a task needs them, or you can invoke any skill directly.
+The principles guide how the AI works. You don’t need to enter them as commands.
 
 <details>
 <summary>All 31 on-demand skills</summary>
 
 | Skill | Use it when |
 | --- | --- |
-| [`hstack:setup`](./skills/hstack-setup/SKILL.md) | You want to pick or update local delegate models and reasoning budget for this machine. |
+| [`hstack:setup`](./skills/hstack-setup/SKILL.md) | You want to choose which models investigate, implement, and review changes in T3 Code. |
 | [`hstack:architect`](./skills/hstack-architect/SKILL.md) | You want types, signatures, and module shape settled before writing implementation code. |
 | [`hstack:how`](./skills/hstack-how/SKILL.md) | You want a read-only walkthrough of how a subsystem works or which package owns what. |
 | [`hstack:why`](./skills/hstack-why/SKILL.md) | You want the cited commit and PR rationale behind why something was built this way. |
@@ -190,21 +174,16 @@ Along with [`hstack:mode`](./skills/hstack-mode/SKILL.md), hstack bundles **31 o
 
 </details>
 
----
+## Configuration and resources
 
-## Make it yours
+- [Preflight](./skills/hstack-mode/scripts/hstack-preflight.mjs) flags files that need approval before editing. The [review tool](./skills/hstack-mode/scripts/hstack-pack.mjs) gathers changes, related code, and check results.
+- Rerun [hstack:setup](./skills/hstack-setup/SKILL.md) to change delegate models and reasoning effort, or specify a model in chat for the current task.
+- `--lang ko` changes menu descriptions only. See [hstack:mode](./skills/hstack-mode/SKILL.md) for the default Korean reply policy, routing rules, and review requirements.
+- Claude Code users can add [tool hooks](./examples/claude-code-hooks/README.md) and a [read-only reviewer](./examples/claude-code-subagents/reviewer-readonly.md).
+- hstack combines my multi-agent workflow with the way [pstack](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/SKILL.md) verifies results. [Upstream skills and credits](./skills/hstack-mode/library/NOTICE.md)
 
-- **Swap models anytime**: change your active session model for the Director, rerun `/hstack:setup` for delegates, or override a model directly in chat without editing any files.
-- **Change reply language**: edit Section 6 of [`skills/hstack-mode/SKILL.md`](./skills/hstack-mode/SKILL.md#6-operations-language--overrides).
-- **Optional Claude Code extras**: live `PreToolUse` / `PostToolUse` guard hooks live in [`examples/claude-code-hooks/`](./examples/claude-code-hooks/README.md), and read-only subagent templates live in [`examples/claude-code-subagents/`](./examples/claude-code-subagents/reviewer-readonly.md).
-- **Under the hood**: full routing, review closure, and deterministic script rules live in [`skills/hstack-mode/SKILL.md`](./skills/hstack-mode/SKILL.md). To run the repository test suite:
+Run the full test suite from the repository root.
 
 ```bash
 node --test test/*.test.mjs skills/hstack-setup/scripts/test/hstack-sheet.test.mjs skills/hstack-mode/scripts/test/*.test.mjs
 ```
-
----
-
-## License
-
-[MIT](./LICENSE). Bundled upstream MIT-licensed work (`pstack`, `cursor-team-kit`, `t3-pstack`) is credited in [`skills/hstack-mode/library/NOTICE.md`](./skills/hstack-mode/library/NOTICE.md).

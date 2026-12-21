@@ -134,3 +134,25 @@ test("install updates ~/.gemini/config/skills automatically when ~/.gemini/confi
     assert.match(geminiMode, /^description: "리스크 분류·적재적소 위임·실제 표면 검증·교차 모델 리뷰로 엔지니어링 작업을 끝까지 책임지고 진행합니다\."$/m);
   });
 });
+
+test("piped stdin install (curl | bash mode) bootstraps from HSTACK_REPO and installs cleanly", () => {
+  withHome((home) => {
+    const root = join(home, "piped-skills");
+    const script = readFileSync(join(REPO_ROOT, "install.sh"), "utf8");
+    const r = spawnSync("bash", ["-s", "--", "--lang", "ko"], {
+      input: script,
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        HOME: home,
+        GEMINI_SKILLS_DIR: root,
+        HSTACK_REPO: `file://${REPO_ROOT}`,
+        HSTACK_REF: "main",
+      },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(readdirSync(root).sort(), BUNDLED);
+    const modeSkill = readFileSync(join(root, "hstack-mode", "SKILL.md"), "utf8");
+    assert.match(modeSkill, /^description: "리스크 분류·적재적소 위임·실제 표면 검증·교차 모델 리뷰로 엔지니어링 작업을 끝까지 책임지고 진행합니다\."$/m);
+  });
+});
