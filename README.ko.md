@@ -1,136 +1,120 @@
-# hstack
+<div align="center">
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/hstack-wordmark-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/hstack-wordmark-light.svg">
+  <img alt="hstack" src="./assets/hstack-wordmark-light.svg" width="320">
+</picture>
+
+<br>
+<br>
+
+**모두가 토큰 부르주아는 아닙니다.**
+
+Claude Code, Codex CLI, Antigravity에서 AI에게 코드 조사·수정·검증을 맡길 수 있는 명령어 모음입니다.
+
+[![Version](https://img.shields.io/badge/version-v0.1.0-059669?style=flat-square&labelColor=0F172A)](https://github.com/Leehyunbin0131/hstack/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square&labelColor=0F172A)](./LICENSE)
 
 [English](./README.md) · **한국어**
 
-> *"AI 시대의 개발자는 코더가 아니라 에이전트 시스템을 설계하는 관리자다"*
+</div>
 
-AI로 코딩할 때 진짜 어려운 건 코드를 짜게 만드는 게 아니라, **그 결과를 믿을 수 있게 만드는 것**입니다. 에이전트 하나만 두면 빌드만 통과해도 "수정 완료"를 외치고, 반대로 매번 멀티에이전트를 줄줄이 띄우면 콜드스타트 워커들이 같은 파일을 반복해서 읽으며 토큰만 태우게 됩니다.
+멀티 에이전트 오케스트레이션에는 분명한 강점이 있습니다. 하지만 오타 하나를 수정하는 데도 에이전트 팀이 필요할까요?
 
-**hstack**은 이 두 문제를 동시에 풀려는 시도입니다. 단순한 오케스트레이션 스킬을 넘어, [Lauren Tan(`@poteto`)](https://github.com/cursor/plugins/tree/main/pstack)이 강조하는 **검증 가능한 에이전트(Verifiable Agents)**, 실제 표면에서의 증명, 그리고 **신뢰의 역피라미드(Inverted Pyramid of Trust)** 철학을 **T3 Code**, **Antigravity**, **Claude Code**, **Codex CLI** 어디서든 쓸 수 있는 자급자족 번들로 녹여냈습니다. 동시에 멀티에이전트 특유의 비용 낭비를 덜어내 **토큰 소모를 싱글 모델 수준으로 유지하는 것**을 끝까지 지켰습니다.
+**hstack**은 작업의 위험도에 따라 필요한 만큼만 에이전트를 사용합니다. 간단한 수정은 직접 처리하고, 중요한 변경은 다른 모델이 독립적으로 검증합니다. 리뷰에 필요한 변경 내역과 호출부, 테스트 결과는 로컬 스크립트가 모읍니다.
 
-- **에이전트의 자기보고를 믿지 않고, 실제로 증명합니다.** 타입체크나 빌드 통과는 런타임·UI 동작의 증거가 아닙니다. 실제 표면 검증, 프로젝트 로컬 검증 하네스, 테스트로 닿지 않는 영역의 형식 검증, 그리고 **다른 모델 패밀리**의 독립 리뷰로 결과를 닫습니다.
-- **코드가 할 수 있는 일을 프롬프트에 맡기지 않습니다.** `.env`·마이그레이션·CI 수정 차단, 변경 범위 확인, 테스트 실행, 리뷰용 diff·호출부 정리처럼 결정론적으로 처리할 수 있는 일은 LLM 토큰을 쓰지 않는 로컬 스크립트와 훅으로 내렸습니다. 반복되는 실수는 마크다운 문장을 늘리는 대신 아키텍처·타입·린트·테스트로 승격합니다.
-- **싱글 모델 수준의 토큰 비용을 지킵니다.** 엄격한 검증이 곧 멀티에이전트 토큰 세금을 뜻해서는 안 됩니다. 작고 응집된 작업은 현재 세션에서 바로 끝내고, 기계적인 준비 작업은 모델 바깥에서 처리하며, 격리된 워커와 교차 패밀리 리뷰어는 정말 값을 할 때만 띄웁니다.
+사전 벤치마크에서 **hstack은 Claude Opus 5.5 (max) 단독 실행 대비 토큰 사용량을 75.3%, 작업 시간을 79.7% 줄였습니다.** 작업당 추정 API 비용도 평균 **72.5%** 낮았습니다.
 
-![토큰 소모 비교: 싱글 모델 vs. 기존 오케스트레이션 vs. hstack](./assets/token-comparison-ko.svg)
+## 빠른 시작
 
-하드코딩된 모델도, 외부 런타임 의존성도 없습니다. 사용자가 직접 호출할 때만 조용히 동작합니다.
+### 1. 터미널에서 설치하기
 
----
+Bash와 curl을 준비하세요. 다운로드에는 Git이나 tar 중 하나가 필요합니다. 변경 사항을 점검하고 리뷰 자료를 모으려면 Node.js도 준비하세요. 아래 명령은 메뉴 설명을 한국어로 설치합니다.
 
-## 설치
+```bash
+curl -fsSL https://raw.githubusercontent.com/Leehyunbin0131/hstack/main/install.sh | bash -s -- --lang ko
+```
+
+### 2. AI 대화창에서 첫 요청 보내기
+
+프로젝트를 열고 아래에서 사용하는 도구에 맞는 한 줄을 보내세요.
+
+| 도구 | 대화창에 입력할 내용 |
+| --- | --- |
+| Claude Code · Antigravity | `/hstack:mode 이 프로젝트를 어떻게 실행해? 파일은 수정하지 말고 설명해 줘.` |
+| Codex CLI | `$hstack:mode 이 프로젝트를 어떻게 실행해? 파일은 수정하지 말고 설명해 줘.` |
+
+같은 작업을 이어갈 때는 평소처럼 대화하세요. 새 작업을 시작할 때만 다시 명령어를 붙이세요.
+
+**여러 모델을 함께 쓰려면 T3 Code가 필요합니다.** T3 Code에서 첫 작업 전에 `/hstack:setup`(Codex는 `$hstack:setup`)으로 역할별 모델을 선택하세요. 한 모델로 작업할 때는 설정을 건너뛰세요.
+
+<details>
+<summary>저장소 복제 설치, 프로젝트별 설치, 업데이트</summary>
+
+기본 설치 경로는 `~/.claude/skills/`, `~/.codex/skills/`, 감지된 T3 Code Antigravity 프로필의 `config/skills/`입니다.
+
+영어 메뉴로 설치하려면 위 명령에서 `-s -- --lang ko`를 생략하세요. 저장소를 직접 받아 설치하려면 다음 명령을 실행하세요.
 
 ```bash
 git clone https://github.com/Leehyunbin0131/hstack.git
 cd hstack
-./install.sh
-```
-
-`install.sh`는 `hstack:mode`와 31개 온디맨드 스킬을 Claude Code(`~/.claude/skills/`), Codex CLI(`~/.codex/skills/`), 감지된 T3 Code Antigravity 프로필에 설치합니다.
-
-<details>
-<summary>호스트별 호출 방법 및 단일 경로 설치</summary>
-
-모든 스킬은 명시 호출 전용입니다. Windows 경로 제한 때문에 폴더명은 `hstack-<name>`을 유지하고, 등록된 스킬 이름은 `hstack:<name>`을 씁니다.
-
-| 호스트 (검증 버전) | 호출 방법 |
-| --- | --- |
-| **Claude Code** `2.1.346` | `/hstack:<name>` (`/hstack-<name>`도 동작) |
-| **Codex CLI** `0.177.3` | `$hstack:<name>`만 지원 |
-| **Antigravity CLI** `1.5.30` | `/hstack:<name>`만 지원 |
-
-특정 프로젝트 로컬 디렉터리 하나에만 설치하려면(예: Codex `.agents/skills/`):
-
-```bash
-GEMINI_SKILLS_DIR="/absolute/path/to/project/.agents/skills" ./install.sh
-```
-
-T3 `/` 메뉴 등에 표시되는 스킬 설명을 한국어 한 문장으로 설치하려면(기본값은 영어 `--lang en`):
-
-```bash
 ./install.sh --lang ko
 ```
 
-`T3CODE_HOME` 및 업그레이드 옵션은 `./install.sh --help`로 확인할 수 있습니다(구버전 `omo-*`·`my-orchestration` 스킬은 스킬 디렉터리 옆 `hstack-legacy.*`로 자동 아카이브됩니다). 기존 `~/.config/oh-my-orchestration/models.md`는 수정하지 않으며, `/hstack:setup`으로 새 설정을 저장하기 전까지 계속 읽습니다.
+저장소를 직접 받았다면 설치할 경로 하나만 지정할 수도 있습니다.
+
+```bash
+GEMINI_SKILLS_DIR="/absolute/path/to/project/.agents/skills" ./install.sh --lang ko
+```
+
+업데이트할 때는 최신 소스에서 설치 명령을 다시 실행하세요. 모델 설정은 유지되며 기존 `omo-*` 및 `my-orchestration` 스킬은 설치 경로 옆의 `hstack-legacy.*`에 보관됩니다. `./install.sh --help`에서 `T3CODE_HOME`, `HSTACK_REPO`, `HSTACK_REF` 옵션을 확인할 수 있습니다.
 
 </details>
 
-## 시작하기
+## 언제 다른 모델이 참여하나요?
 
-두 단계면 끝납니다.
+T3 Code에서 모델을 설정해 두면 매번 누가 무엇을 할지 정할 필요가 없습니다. `hstack:mode`가 수정할 범위와 테스트 결과를 보고 판단합니다.
 
-1. **`/hstack:setup`**(Codex: **`$hstack:setup`**)을 실행해 이 머신에서 역할별로 쓸 모델을 고릅니다. 설정은 저장소 바깥에 저장되어 재설치해도 유지됩니다.
-2. 본격적인 엔지니어링 작업을 시작할 때 **`/hstack:mode`**(Codex: **`$hstack:mode`**)를 붙입니다.
+| 요청이나 상황 | 누가 무엇을 하나요? |
+| --- | --- |
+| “버튼의 오타를 고쳐 줘.” | 지금 대화 중인 모델이 직접 고치고 확인합니다. |
+| “검색 결과가 중복돼.” | 원인을 찾으려면 여러 곳에 흩어진 코드를 폭넓게 읽어야 할 때 별도 모델이 조사합니다. |
+| “웹과 모바일 앱에 검색 기능을 추가해 줘.” | 규모가 크고 두 앱을 따로 수정할 수 있다면 여러 모델이 나눠서 동시에 작업할 수 있습니다. |
+| 여러 화면이 함께 쓰는 검색 방식을 바꿨을 때 | 코드를 작성한 모델과 다른 계열의 모델이 기존 기능까지 제대로 작동하는지 검토합니다. |
+| 검토 중 중대한 문제가 발견됐을 때 | 수정 후 새 리뷰어가 같은 조건에서 문제가 해결됐는지 다시 확인합니다. |
 
-그게 전부입니다. 위임 없이 현재 세션 안에서 끝나는 작업은 setup 없이도 바로 쓸 수 있습니다.
+한 곳에만 영향을 주는 버그는 수정 전 실패한 테스트가 수정 후 통과하면 별도 리뷰를 생략합니다. 이런 테스트가 없으면 다른 모델이 검토합니다.
 
----
+[작업 분배와 리뷰 기준, 추천 모델 구성 보기 →](./docs/routing.ko.md)
 
-## 사용법
+## 한 가지 작업만 맡기려면
 
-작업을 시작할 때 `/hstack:mode`를 붙이면 그 작업과 후속 턴에만 유지되고, 새 작업으로 넘어가면 자동으로 꺼집니다. 일반 대화를 가로채지 않습니다.
-
-```text
-/hstack:mode 자동완성 팝업이 Ctrl+C를 눌러도 닫히지 않아. 먼저 재현하고 근본 원인을 고친 뒤 회귀 테스트까지 남겨서 검증해 줘.
-```
-
-```text
-/hstack:mode packages/tui와 packages/coding-agent의 설정 저장·리로드 경로를 리팩터링해서 리로드 오류가 조용히 삼켜지지 않게 해 줘.
-```
-
-특정 규율 하나만 필요할 때는 개별 스킬을 바로 호출하면 됩니다.
+스킬은 특정 작업을 위한 명령어입니다. 아래처럼 `hstack:mode` 대신 원하는 명령어를 바로 쓰세요. Codex CLI에서는 `/`를 `$`로 바꾸세요.
 
 ```text
-/hstack:blast-radius 이번 스키마 변경이 diff 바깥에서 깨뜨릴 수 있는 지점을 찾고 실제 실행으로 안전성을 증명해 줘.
+/hstack:how 검색 버튼을 누르면 결과가 표시되기까지 어떤 코드가 실행돼?
+/hstack:blast-radius 검색 방식을 바꾸면 다른 화면에서도 검색이 되는지 확인해 줘.
+/hstack:correct 검색 결과가 다시 중복되면 실패하는 테스트를 추가해 줘.
 ```
 
-```text
-/hstack:interrogate 이 브랜치를 리뷰하고 실제로 재현되는 결함만 보고해 줘.
-```
+## 스킬 31개와 작업 원칙 24개
 
-```text
-/hstack:correct 리뷰에서 오류 삼킴 결함이 자꾸 나와. 프롬프트 문장 추가 말고 린트나 테스트 규칙으로 승격해 줘.
-```
+원칙은 AI가 작업할 때 따르는 기준입니다. 사용자가 따로 입력할 필요는 없습니다.
 
 <details>
-<summary>더 많은 프롬프트 예시</summary>
-
-```text
-버그 수정:          /hstack:mode 값을 편집했다가 원래대로 되돌렸을 때 stale 상태가 남는 문제를 실패 테스트부터 작성해 고치고 검증해 줘.
-기능 구현:          /hstack:mode export CLI에 --format json 옵션을 경계값 검증과 테스트 포함해 추가해 줘.
-민감 파일 변경:     /hstack:mode migrations/에 마이그레이션을 추가하고 .github/workflows/ci.yml에 연결해 줘.
-읽기 전용 탐색:     /hstack:how 세션 취소 신호가 워커들 사이에서 어떻게 전파되는지 설명해 줘.
-설계 맥락 확인:     /hstack:why read-sheet.sh가 UTF-16LE까지 지원하는 이유가 뭐야?
-아키텍처 설계:      /hstack:architect 구현 전에 모듈 경계와 타입 계약부터 먼저 잡자.
-앱 검증 하네스:     /hstack:create-verification-skill 실제 사용자처럼 앱을 구동해 검증하는 로컬 verify 스킬을 만들어 줘.
-형식 검증:          /hstack:create-formal-verification-skill 재시도 상태 머신에 livelock이 없는지 모델 체킹해 줘.
-상태 다이어그램:    /hstack:statechart specs/retry.tla에 TLC를 돌리고 최단 반례 경로를 Mermaid로 그려 줘.
-프롬프트 정리:      /hstack:no-prose AGENTS.md를 감사해서 코드로 강제할 수 있는 문장은 검증 규칙으로 바꾸자.
-진행 상황 요약:     /hstack:ketchup 내 마지막 메시지 이후 바뀐 내용과 내가 결정해야 할 항목만 정리해 줘.
-컨텍스트 복원:      /hstack:recall auth 토큰 리팩터링 어디까지 진행했었는지 현재 상태 브리프로 복원해 줘.
-PR 정리:            /hstack:make-pr-easy-to-review 커밋 히스토리를 정돈하고 리뷰어 가이드를 붙여 줘.
-```
-
-</details>
-
----
-
-## 스킬 및 원칙
-
-[`hstack:mode`](./skills/hstack-mode/SKILL.md)와 함께 **31개 온디맨드 스킬**과 **24개 원칙**이 번들되어 있습니다. 앱을 실제 사용자처럼 구동하는 로컬 검증 하네스(`/hstack:create-verification-skill`), 형식 검증(`/hstack:create-formal-verification-skill`, `/hstack:statechart`), 교차 모델 검증(`/hstack:interrogate`), 반복 실수의 코드 승격(`/hstack:correct`), 마크다운 산문 다이어트(`/hstack:no-prose`)까지 이 철학을 그대로 스킬로 담아두었습니다. 필요할 때 `/hstack:mode`가 지연 로딩으로 불러오거나, 원하는 스킬을 직접 호출할 수 있습니다.
-
-<details>
-<summary>31개 온디맨드 스킬 전체 보기</summary>
+<summary>스킬 31개 전체 보기</summary>
 
 | 스킬 | 언제 쓰나 |
 | --- | --- |
-| [`hstack:setup`](./skills/hstack-setup/SKILL.md) | 이 머신에서 역할별로 쓸 위임 모델과 추론 예산을 고르거나 바꿀 때 |
+| [`hstack:setup`](./skills/hstack-setup/SKILL.md) | T3 Code에서 조사·구현·리뷰를 맡을 모델을 고르거나 바꿀 때 |
 | [`hstack:architect`](./skills/hstack-architect/SKILL.md) | 구현 전에 타입, 시그니처, 모듈 구조를 먼저 잡고 싶을 때 |
-| [`hstack:how`](./skills/hstack-how/SKILL.md) | 서브시스템 동작 흐름이나 패키지 소유권을 읽기 전용으로 파악하고 싶을 때 |
+| [`hstack:how`](./skills/hstack-how/SKILL.md) | 코드를 수정하지 않고 기능이 어디서 어떻게 작동하는지 알고 싶을 때 |
 | [`hstack:why`](./skills/hstack-why/SKILL.md) | 코드가 왜 이렇게 만들어졌는지 커밋·PR 근거로 알고 싶을 때 |
-| [`hstack:blast-radius`](./skills/hstack-blast-radius/SKILL.md) | 작아 보이는 diff가 바깥에서 뭘 깨뜨릴지 실제 코드 실행으로 확인하고 싶을 때 |
+| [`hstack:blast-radius`](./skills/hstack-blast-radius/SKILL.md) | 코드 변경이 다른 기능에 미치는 영향을 직접 실행해 확인할 때 |
 | [`hstack:typescript-best-practices`](./skills/hstack-typescript-best-practices/SKILL.md) | TypeScript 코드를 읽거나 수정할 때 엄격한 타입 규율을 적용하고 싶을 때 |
-| [`hstack:tdd`](./skills/hstack-tdd/SKILL.md) | TDD를 쓰고 싶거나 저렴한 로컬 테스트 경로가 있는 버그를 실패 테스트부터 고칠 때 |
+| [`hstack:tdd`](./skills/hstack-tdd/SKILL.md) | 버그를 재현하는 테스트를 먼저 작성하고 코드를 고칠 때 |
 | [`hstack:interrogate`](./skills/hstack-interrogate/SKILL.md) | 다른 모델이 변경을 파고들어 실제 실행으로 증명된 결함만 보고받기를 원할 때 |
 | [`hstack:benchmark-checklist`](./skills/hstack-benchmark-checklist/SKILL.md) | 성능 측정·속도 개선 수치를 보고하기 전 신뢰성을 점검하고 싶을 때 |
 | [`hstack:correct`](./skills/hstack-correct/SKILL.md) | 에이전트가 반복하는 실수를 아키텍처·타입·린트·테스트 규칙으로 승격할 때 |
@@ -190,21 +174,16 @@ PR 정리:            /hstack:make-pr-easy-to-review 커밋 히스토리를 정�
 
 </details>
 
----
+## 설정과 참고 자료
 
-## 커스터마이징
+- [사전 점검](./skills/hstack-mode/scripts/hstack-preflight.mjs)은 승인부터 받아야 하는 파일을 찾고, [리뷰 도구](./skills/hstack-mode/scripts/hstack-pack.mjs)는 변경 내용과 관련 코드, 검사 결과를 모읍니다.
+- [hstack:setup](./skills/hstack-setup/SKILL.md)으로 역할별 모델을 바꾸거나 대화에서 이번 작업에 쓸 모델을 지정하세요.
+- `--lang ko`는 메뉴 설명만 바꿉니다. 답변 언어와 작업·리뷰 규칙은 [hstack:mode](./skills/hstack-mode/SKILL.md)에서 확인하세요.
+- Claude Code에서 [도구 실행 전후 훅](./examples/claude-code-hooks/README.md)과 [읽기 전용 리뷰어](./examples/claude-code-subagents/reviewer-readonly.md)를 추가할 수 있습니다.
+- hstack은 제가 쓰던 멀티 에이전트 워크플로에 [pstack](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/SKILL.md)의 결과 검증 방식을 결합했습니다. [원본 스킬과 저작권 고지](./skills/hstack-mode/library/NOTICE.md)
 
-- **모델 바꾸기**: 현재 세션 모델을 바꾸거나 `/hstack:setup`을 다시 실행하면 됩니다. 파일 수정 없이 대화에서 스레드별로 모델을 지정할 수도 있습니다.
-- **응답 언어 바꾸기**: [`skills/hstack-mode/SKILL.md`](./skills/hstack-mode/SKILL.md#6-operations-language--overrides) 6절을 수정하세요.
-- **Claude Code 선택형 확장**: 실시간 `PreToolUse` / `PostToolUse` 가드 훅은 [`examples/claude-code-hooks/`](./examples/claude-code-hooks/README.md), 읽기 전용 서브에이전트 예시는 [`examples/claude-code-subagents/`](./examples/claude-code-subagents/reviewer-readonly.md)에 있습니다.
-- **내부 규칙 보기 및 테스트**: 라우팅·리뷰 폐쇄·결정론적 스크립트 전체 규칙은 [`skills/hstack-mode/SKILL.md`](./skills/hstack-mode/SKILL.md)에 있습니다. 저장소 테스트 실행:
+저장소 루트에서 전체 테스트를 실행하려면 다음 명령을 사용하세요.
 
 ```bash
 node --test test/*.test.mjs skills/hstack-setup/scripts/test/hstack-sheet.test.mjs skills/hstack-mode/scripts/test/*.test.mjs
 ```
-
----
-
-## 라이선스
-
-[MIT](./LICENSE). 번들된 업스트림 MIT 저작물(`pstack`, `cursor-team-kit`, `t3-pstack`)은 [`skills/hstack-mode/library/NOTICE.md`](./skills/hstack-mode/library/NOTICE.md)에 출처가 명시되어 있습니다.

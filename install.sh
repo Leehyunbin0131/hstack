@@ -1,13 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_SOURCE="${BASH_SOURCE[0]:-}"
+SCRIPT_DIR=""
+if [[ -n "$SCRIPT_SOURCE" && -f "$SCRIPT_SOURCE" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_SOURCE")" && pwd)"
+fi
+SOURCE_DIR="$SCRIPT_DIR"
 LANG_CODE="${HSTACK_LANG:-en}"
+HSTACK_REPO="${HSTACK_REPO:-https://github.com/Leehyunbin0131/hstack.git}"
+HSTACK_REF="${HSTACK_REF:-main}"
 TMP_DIR=""
+BOOTSTRAP_DIR=""
 
 cleanup() {
   if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
     rm -rf -- "$TMP_DIR"
+  fi
+  if [[ -n "$BOOTSTRAP_DIR" && -d "$BOOTSTRAP_DIR" ]]; then
+    rm -rf -- "$BOOTSTRAP_DIR"
   fi
 }
 trap cleanup EXIT
@@ -15,12 +26,14 @@ trap cleanup EXIT
 usage() {
   cat <<'EOF'
 Usage: ./install.sh [OPTIONS]
+   or: curl -fsSL https://raw.githubusercontent.com/Leehyunbin0131/hstack/main/install.sh | bash [-s -- OPTIONS]
 
 Install hstack skills into ~/.claude/skills/, ~/.codex/skills/,
 and each detected T3 Code Antigravity profile's config/skills/ directory.
 Set T3CODE_HOME for a custom T3 Code home (default: ~/.t3).
 Set GEMINI_SKILLS_DIR to install into a single directory.
 Set HSTACK_LANG=ko (or pass --lang ko) for Korean skill descriptions.
+Set HSTACK_REPO / HSTACK_REF to override the remote source when piped via curl.
 Earlier omo-* and my-orchestration installs are moved to hstack-legacy.*
 next to the skills directory.
 
@@ -71,10 +84,39 @@ if [[ "$LANG_CODE" != "en" ]]; then
   TMP_DIR="$(mktemp -d)"
 fi
 
+ensure_source_dir() {
+  if [[ -n "$SOURCE_DIR" && -d "$SOURCE_DIR/skills/hstack-mode" ]]; then
+    return 0
+  fi
+
+  BOOTSTRAP_DIR="$(mktemp -d)"
+  if command -v git >/dev/null 2>&1; then
+    echo "Fetching hstack ($HSTACK_REF) from $HSTACK_REPO..."
+    git clone --quiet --depth 1 --branch "$HSTACK_REF" "$HSTACK_REPO" "$BOOTSTRAP_DIR/repo"
+    SOURCE_DIR="$BOOTSTRAP_DIR/repo"
+    return 0
+  fi
+
+  if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1 && [[ "$HSTACK_REPO" =~ ^https://github\.com/([^/]+/[^/.]+)(\.git)?$ ]]; then
+    local slug="${BASH_REMATCH[1]}"
+    local archive_url="https://github.com/$slug/archive/$HSTACK_REF.tar.gz"
+    echo "Fetching hstack ($HSTACK_REF) archive from $archive_url..."
+    mkdir -p "$BOOTSTRAP_DIR/repo"
+    curl -fsSL "$archive_url" | tar -xz -C "$BOOTSTRAP_DIR/repo" --strip-components=1
+    SOURCE_DIR="$BOOTSTRAP_DIR/repo"
+    return 0
+  fi
+
+  echo "Error: local skills/ directory not found and neither git nor curl+tar could fetch $HSTACK_REPO" >&2
+  exit 1
+}
+
+ensure_source_dir
+
 lookup_localized_description() {
   local lang="$1"
   local target_name="$2"
-  local table="$SCRIPT_DIR/templates/descriptions.$lang.tsv"
+  local table="$SOURCE_DIR/templates/descriptions.$lang.tsv"
   local key val
 
   if [[ ! -f "$table" ]]; then
@@ -147,7 +189,7 @@ render_skill_md() {
 install_skill() {
   local skills_root="$1"
   local name="$2"
-  local src_dir="$SCRIPT_DIR/skills/$name"
+  local src_dir="$SOURCE_DIR/skills/$name"
   local src="$src_dir/SKILL.md"
   local dest_dir="$skills_root/$name"
   local dest="$dest_dir/SKILL.md"
@@ -202,7 +244,7 @@ legacy_skills() {
     printf '%s\n' my-orchestration
   fi
 
-  for skill_dir in "$SCRIPT_DIR"/skills/hstack-*/; do
+  for skill_dir in "$SOURCE_DIR"/skills/hstack-*/; do
     slug="${skill_dir%/}"
     slug="${slug##*/hstack-}"
     legacy="$skills_root/omo-$slug"
@@ -250,7 +292,7 @@ for skills_root in "${skills_roots[@]}"; do
     mkdir -p -- "$link_target"
   fi
 
-  for skill_dir in "$SCRIPT_DIR"/skills/hstack-*/; do
+  for skill_dir in "$SOURCE_DIR"/skills/hstack-*/; do
     skill_dir="${skill_dir%/}"
     install_skill "$skills_root" "${skill_dir##*/}"
   done
